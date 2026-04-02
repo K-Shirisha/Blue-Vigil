@@ -95,7 +95,7 @@ export default function AnalysisReport({ result, type }: { result: AnalysisResul
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Trained on 3,276 samples from water_potability.csv using Logistic Regression + KNN ensemble
+                Trained on 3,276 samples using Logistic Regression + KNN + Random Forest (30 trees) ensemble
               </p>
             </div>
           </div>
