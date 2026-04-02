@@ -52,7 +52,7 @@ const IDEAL_MAP: Record<string, string> = {
   turbidity: "0 - 4 NTU",
 };
 
-export function analyzeWaterParams(params: WaterParams): AnalysisResult {
+export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
   const parameterScores: AnalysisResult["parameterScores"] = {};
   let totalScore = 0;
 
@@ -62,14 +62,37 @@ export function analyzeWaterParams(params: WaterParams): AnalysisResult {
     totalScore += score;
   }
 
-  const avgScore = totalScore / 9;
-  const potability: AnalysisResult["potability"] =
-    avgScore >= 75 ? "Safe" : avgScore >= 50 ? "Moderately Contaminated" : "Highly Contaminated";
+  let avgScore: number;
+  let potability: AnalysisResult["potability"];
+
+  if (mlPrediction) {
+    // Use ML ensemble prediction: blend ML probability with rule-based score
+    const ruleScore = totalScore / 9;
+    const mlScore = mlPrediction.probability * 100;
+    // Weighted blend: 65% ML, 35% rule-based
+    avgScore = 0.65 * mlScore + 0.35 * ruleScore;
+    potability = avgScore >= 65 ? "Safe" : avgScore >= 40 ? "Moderately Contaminated" : "Highly Contaminated";
+  } else {
+    avgScore = totalScore / 9;
+    potability = avgScore >= 75 ? "Safe" : avgScore >= 50 ? "Moderately Contaminated" : "Highly Contaminated";
+  }
 
   const diseases = getDiseases(params, parameterScores);
   const futureCondition = predictFuture(params, avgScore);
 
-  return { potability, score: Math.round(avgScore), parameterScores, diseases, futureCondition };
+  return {
+    potability,
+    score: Math.round(avgScore),
+    parameterScores,
+    diseases,
+    futureCondition,
+    mlPrediction: mlPrediction ? {
+      probability: mlPrediction.probability,
+      confidence: mlPrediction.confidence,
+      logisticScore: mlPrediction.methodScores.logistic,
+      knnScore: mlPrediction.methodScores.knn,
+    } : undefined,
+  };
 }
 
 function getDiseases(params: WaterParams, scores: AnalysisResult["parameterScores"]): AnalysisResult["diseases"] {
