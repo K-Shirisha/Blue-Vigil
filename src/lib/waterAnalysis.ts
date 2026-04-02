@@ -183,7 +183,7 @@ function predictFuture(params: WaterParams, score: number): AnalysisResult["futu
   };
 }
 
-export function analyzeWaterImage(_imageData: string): AnalysisResult {
+export function analyzeWaterImage(_imageData: string, mlPredictFn?: (params: number[]) => { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
   // Simulate CNN-based image analysis with randomized realistic results
   const rand = (min: number, max: number) => Math.random() * (max - min) + min;
   const turbidityFromImage = rand(1, 8);
@@ -201,7 +201,14 @@ export function analyzeWaterImage(_imageData: string): AnalysisResult {
     turbidity: turbidityFromImage,
   };
 
-  const result = analyzeWaterParams(simulatedParams);
+  const paramsArray = [
+    simulatedParams.ph, simulatedParams.hardness, simulatedParams.solids,
+    simulatedParams.chloramines, simulatedParams.sulfate, simulatedParams.conductivity,
+    simulatedParams.organic_carbon, simulatedParams.trihalomethanes, simulatedParams.turbidity,
+  ];
+
+  const mlPrediction = mlPredictFn ? mlPredictFn(paramsArray) : undefined;
+  const result = analyzeWaterParams(simulatedParams, mlPrediction);
   // Adjust score based on "visual analysis"
   const visualAdjust = colorScore > 70 ? 5 : colorScore > 50 ? 0 : -10;
   result.score = Math.max(0, Math.min(100, result.score + visualAdjust));
