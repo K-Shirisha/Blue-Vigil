@@ -101,7 +101,7 @@ export default function ImageAnalysis() {
           {preview && !result && !analyzing && (
             <div className="rounded-lg bg-primary/5 p-4 border border-primary/10">
               <p className="text-xs text-muted-foreground">
-                <strong>How it works:</strong> Our CNN model analyzes visual features, then an ensemble of Logistic Regression + KNN trained on 3,276 samples from the water_potability dataset predicts potability.
+                <strong>How it works:</strong> Our CNN model analyzes visual features, then an ensemble of Logistic Regression + KNN + Random Forest (30 trees) trained on 3,276 samples predicts potability.
               </p>
             </div>
           )}

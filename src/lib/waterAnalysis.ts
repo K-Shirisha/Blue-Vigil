@@ -18,7 +18,7 @@ export interface AnalysisResult {
   parameterScores: Record<string, { value: number; status: "safe" | "warning" | "danger"; ideal: string }>;
   diseases: { name: string; risk: "Low" | "Medium" | "High"; prevention: string }[];
   futureCondition: { prediction: string; trend: "improving" | "stable" | "declining"; details: string };
-  mlPrediction?: { probability: number; confidence: number; logisticScore: number; knnScore: number };
+  mlPrediction?: { probability: number; confidence: number; logisticScore: number; knnScore: number; randomForestScore: number };
 }
 
 const SAFE_RANGES: Record<string, [number, number]> = {
@@ -53,7 +53,7 @@ const IDEAL_MAP: Record<string, string> = {
   turbidity: "0 - 4 NTU",
 };
 
-export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
+export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number; randomForest: number } }): AnalysisResult {
   const parameterScores: AnalysisResult["parameterScores"] = {};
   let totalScore = 0;
 
@@ -92,6 +92,7 @@ export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probabi
       confidence: mlPrediction.confidence,
       logisticScore: mlPrediction.methodScores.logistic,
       knnScore: mlPrediction.methodScores.knn,
+      randomForestScore: mlPrediction.methodScores.randomForest,
     } : undefined,
   };
 }
@@ -183,7 +184,7 @@ function predictFuture(params: WaterParams, score: number): AnalysisResult["futu
   };
 }
 
-export function analyzeWaterImage(_imageData: string, mlPredictFn?: (params: number[]) => { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
+export function analyzeWaterImage(_imageData: string, mlPredictFn?: (params: number[]) => { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number; randomForest: number } }): AnalysisResult {
   // Simulate CNN-based image analysis with randomized realistic results
   const rand = (min: number, max: number) => Math.random() * (max - min) + min;
   const turbidityFromImage = rand(1, 8);
