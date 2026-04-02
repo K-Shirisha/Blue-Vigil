@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import type { AnalysisResult } from "@/lib/waterAnalysis";
-import { AlertTriangle, CheckCircle, XCircle, TrendingDown, TrendingUp, Minus, ShieldAlert, Droplets, Activity } from "lucide-react";
+import { AlertTriangle, CheckCircle, XCircle, TrendingDown, TrendingUp, Minus, ShieldAlert, Droplets, Activity, BrainCircuit } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
 const statusConfig = {
@@ -51,6 +51,50 @@ export default function AnalysisReport({ result, type }: { result: AnalysisResul
           </div>
         </div>
       </motion.div>
+
+      {/* ML Model Insights */}
+      {result.mlPrediction && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+          <h4 className="font-heading font-semibold text-lg mb-3 flex items-center gap-2"><BrainCircuit className="h-5 w-5 text-primary" /> ML Model Predictions</h4>
+          <div className="glass-panel rounded-lg p-4">
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Logistic Regression</p>
+                <p className={`text-xl font-bold ${result.mlPrediction.logisticScore >= 0.5 ? "text-safe" : "text-danger"}`}>
+                  {(result.mlPrediction.logisticScore * 100).toFixed(1)}%
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">KNN (k=7)</p>
+                <p className={`text-xl font-bold ${result.mlPrediction.knnScore >= 0.5 ? "text-safe" : "text-danger"}`}>
+                  {(result.mlPrediction.knnScore * 100).toFixed(1)}%
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Ensemble Score</p>
+                <p className={`text-xl font-bold ${result.mlPrediction.probability >= 0.5 ? "text-safe" : "text-danger"}`}>
+                  {(result.mlPrediction.probability * 100).toFixed(1)}%
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 pt-3 border-t border-border/50">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Model Confidence</span>
+                <span className="font-medium">{(result.mlPrediction.confidence * 100).toFixed(0)}%</span>
+              </div>
+              <div className="w-full bg-muted rounded-full h-1.5 mt-1.5">
+                <div
+                  className={`h-1.5 rounded-full ${result.mlPrediction.confidence > 0.6 ? "bg-safe" : result.mlPrediction.confidence > 0.3 ? "bg-warning" : "bg-danger"}`}
+                  style={{ width: `${result.mlPrediction.confidence * 100}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                Trained on 3,276 samples from water_potability.csv using Logistic Regression + KNN ensemble
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {/* Parameters Grid */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>

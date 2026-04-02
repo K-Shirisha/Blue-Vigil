@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { analyzeWaterParams, type WaterParams, type AnalysisResult } from "@/lib/waterAnalysis";
+import { initializeModel, isModelReady, predictPotability, paramsToArray } from "@/lib/mlModel";
 import AnalysisReport from "@/components/AnalysisReport";
-import { FlaskConical, RotateCcw, Beaker } from "lucide-react";
+import { FlaskConical, RotateCcw, Beaker, BrainCircuit, Loader2 } from "lucide-react";
 
 const FIELDS: { key: keyof WaterParams; label: string; placeholder: string; unit: string }[] = [
   { key: "ph", label: "pH Level", placeholder: "7.0", unit: "" },
@@ -23,6 +24,21 @@ export default function ParameterAnalysis() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [modelReady, setModelReady] = useState(isModelReady());
+  const [modelLoading, setModelLoading] = useState(!isModelReady());
+
+  useEffect(() => {
+    if (!isModelReady()) {
+      setModelLoading(true);
+      initializeModel().then(() => {
+        setModelReady(true);
+        setModelLoading(false);
+      }).catch(err => {
+        console.error("[ML] Training failed:", err);
+        setModelLoading(false);
+      });
+    }
+  }, []);
 
   const handleAnalyze = () => {
     const params: WaterParams = {
@@ -38,11 +54,20 @@ export default function ParameterAnalysis() {
     };
     setAnalyzing(true);
     setTimeout(() => {
-      setResult(analyzeWaterParams(params));
+      let mlPrediction;
+      if (modelReady) {
+        try {
+          mlPrediction = predictPotability(paramsToArray(params));
+        } catch (e) {
+          console.warn("[ML] Prediction failed, using rule-based:", e);
+        }
+      }
+      const analysisResult = analyzeWaterParams(params, mlPrediction);
+      setResult(analysisResult);
       setAnalyzing(false);
       // Save to reports
       const reports = JSON.parse(localStorage.getItem("bluevigil_reports") || "[]");
-      reports.unshift({ id: Date.now(), type: "parameter", params, result: analyzeWaterParams(params), date: new Date().toISOString() });
+      reports.unshift({ id: Date.now(), type: "parameter", params, result: analysisResult, date: new Date().toISOString() });
       localStorage.setItem("bluevigil_reports", JSON.stringify(reports.slice(0, 50)));
     }, 1500);
   };
@@ -54,9 +79,29 @@ export default function ParameterAnalysis() {
       {/* Left - Input */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
         <div className="glass-panel rounded-xl p-6">
-          <div className="flex items-center gap-2 mb-5">
-            <Beaker className="h-5 w-5 text-primary" />
-            <h3 className="font-heading font-semibold text-lg">Water Parameters</h3>
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-2">
+              <Beaker className="h-5 w-5 text-primary" />
+              <h3 className="font-heading font-semibold text-lg">Water Parameters</h3>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {modelLoading ? (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Training ML Model...
+                </span>
+              ) : modelReady ? (
+                <span className="flex items-center gap-1.5 text-xs text-safe bg-safe/10 px-2.5 py-1 rounded-full">
+                  <BrainCircuit className="h-3 w-3" />
+                  ML Model Ready
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-xs text-warning bg-warning/10 px-2.5 py-1 rounded-full">
+                  <BrainCircuit className="h-3 w-3" />
+                  Rule-Based Mode
+                </span>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {FIELDS.map(f => (

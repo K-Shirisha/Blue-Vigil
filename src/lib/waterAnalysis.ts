@@ -18,6 +18,7 @@ export interface AnalysisResult {
   parameterScores: Record<string, { value: number; status: "safe" | "warning" | "danger"; ideal: string }>;
   diseases: { name: string; risk: "Low" | "Medium" | "High"; prevention: string }[];
   futureCondition: { prediction: string; trend: "improving" | "stable" | "declining"; details: string };
+  mlPrediction?: { probability: number; confidence: number; logisticScore: number; knnScore: number };
 }
 
 const SAFE_RANGES: Record<string, [number, number]> = {
@@ -52,7 +53,7 @@ const IDEAL_MAP: Record<string, string> = {
   turbidity: "0 - 4 NTU",
 };
 
-export function analyzeWaterParams(params: WaterParams): AnalysisResult {
+export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
   const parameterScores: AnalysisResult["parameterScores"] = {};
   let totalScore = 0;
 
@@ -62,14 +63,37 @@ export function analyzeWaterParams(params: WaterParams): AnalysisResult {
     totalScore += score;
   }
 
-  const avgScore = totalScore / 9;
-  const potability: AnalysisResult["potability"] =
-    avgScore >= 75 ? "Safe" : avgScore >= 50 ? "Moderately Contaminated" : "Highly Contaminated";
+  let avgScore: number;
+  let potability: AnalysisResult["potability"];
+
+  if (mlPrediction) {
+    // Use ML ensemble prediction: blend ML probability with rule-based score
+    const ruleScore = totalScore / 9;
+    const mlScore = mlPrediction.probability * 100;
+    // Weighted blend: 65% ML, 35% rule-based
+    avgScore = 0.65 * mlScore + 0.35 * ruleScore;
+    potability = avgScore >= 65 ? "Safe" : avgScore >= 40 ? "Moderately Contaminated" : "Highly Contaminated";
+  } else {
+    avgScore = totalScore / 9;
+    potability = avgScore >= 75 ? "Safe" : avgScore >= 50 ? "Moderately Contaminated" : "Highly Contaminated";
+  }
 
   const diseases = getDiseases(params, parameterScores);
   const futureCondition = predictFuture(params, avgScore);
 
-  return { potability, score: Math.round(avgScore), parameterScores, diseases, futureCondition };
+  return {
+    potability,
+    score: Math.round(avgScore),
+    parameterScores,
+    diseases,
+    futureCondition,
+    mlPrediction: mlPrediction ? {
+      probability: mlPrediction.probability,
+      confidence: mlPrediction.confidence,
+      logisticScore: mlPrediction.methodScores.logistic,
+      knnScore: mlPrediction.methodScores.knn,
+    } : undefined,
+  };
 }
 
 function getDiseases(params: WaterParams, scores: AnalysisResult["parameterScores"]): AnalysisResult["diseases"] {
@@ -159,7 +183,7 @@ function predictFuture(params: WaterParams, score: number): AnalysisResult["futu
   };
 }
 
-export function analyzeWaterImage(_imageData: string): AnalysisResult {
+export function analyzeWaterImage(_imageData: string, mlPredictFn?: (params: number[]) => { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
   // Simulate CNN-based image analysis with randomized realistic results
   const rand = (min: number, max: number) => Math.random() * (max - min) + min;
   const turbidityFromImage = rand(1, 8);
@@ -177,7 +201,14 @@ export function analyzeWaterImage(_imageData: string): AnalysisResult {
     turbidity: turbidityFromImage,
   };
 
-  const result = analyzeWaterParams(simulatedParams);
+  const paramsArray = [
+    simulatedParams.ph, simulatedParams.hardness, simulatedParams.solids,
+    simulatedParams.chloramines, simulatedParams.sulfate, simulatedParams.conductivity,
+    simulatedParams.organic_carbon, simulatedParams.trihalomethanes, simulatedParams.turbidity,
+  ];
+
+  const mlPrediction = mlPredictFn ? mlPredictFn(paramsArray) : undefined;
+  const result = analyzeWaterParams(simulatedParams, mlPrediction);
   // Adjust score based on "visual analysis"
   const visualAdjust = colorScore > 70 ? 5 : colorScore > 50 ? 0 : -10;
   result.score = Math.max(0, Math.min(100, result.score + visualAdjust));
