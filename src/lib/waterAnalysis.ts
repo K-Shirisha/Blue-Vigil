@@ -53,7 +53,7 @@ const IDEAL_MAP: Record<string, string> = {
   turbidity: "0 - 4 NTU",
 };
 
-export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number } }): AnalysisResult {
+export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probability: number; potable: boolean; confidence: number; methodScores: { logistic: number; knn: number; randomForest: number } }): AnalysisResult {
   const parameterScores: AnalysisResult["parameterScores"] = {};
   let totalScore = 0;
 
