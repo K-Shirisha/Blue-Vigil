@@ -92,6 +92,7 @@ export function analyzeWaterParams(params: WaterParams, mlPrediction?: { probabi
       confidence: mlPrediction.confidence,
       logisticScore: mlPrediction.methodScores.logistic,
       knnScore: mlPrediction.methodScores.knn,
+      randomForestScore: mlPrediction.methodScores.randomForest,
     } : undefined,
   };
 }
