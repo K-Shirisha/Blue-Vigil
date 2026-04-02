@@ -1,15 +1,28 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { analyzeWaterImage, type AnalysisResult } from "@/lib/waterAnalysis";
+import { initializeModel, isModelReady, predictPotability } from "@/lib/mlModel";
 import AnalysisReport from "@/components/AnalysisReport";
-import { Image, Upload, RotateCcw, Camera } from "lucide-react";
+import { Image, Upload, RotateCcw, Camera, BrainCircuit, Loader2 } from "lucide-react";
 
 export default function ImageAnalysis() {
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [modelReady, setModelReady] = useState(isModelReady());
+  const [modelLoading, setModelLoading] = useState(!isModelReady());
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isModelReady()) {
+      setModelLoading(true);
+      initializeModel().then(() => {
+        setModelReady(true);
+        setModelLoading(false);
+      }).catch(() => setModelLoading(false));
+    }
+  }, []);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -23,7 +36,8 @@ export default function ImageAnalysis() {
     if (!preview) return;
     setAnalyzing(true);
     setTimeout(() => {
-      const res = analyzeWaterImage(preview);
+      const mlPredict = modelReady ? predictPotability : undefined;
+      const res = analyzeWaterImage(preview, mlPredict);
       setResult(res);
       setAnalyzing(false);
       const reports = JSON.parse(localStorage.getItem("bluevigil_reports") || "[]");
@@ -39,9 +53,24 @@ export default function ImageAnalysis() {
       {/* Left - Upload */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
         <div className="glass-panel rounded-xl p-6 space-y-5">
-          <div className="flex items-center gap-2">
-            <Camera className="h-5 w-5 text-primary" />
-            <h3 className="font-heading font-semibold text-lg">Upload Water Image</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Camera className="h-5 w-5 text-primary" />
+              <h3 className="font-heading font-semibold text-lg">Upload Water Image</h3>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {modelLoading ? (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Training ML...
+                </span>
+              ) : modelReady ? (
+                <span className="flex items-center gap-1.5 text-xs text-safe bg-safe/10 px-2.5 py-1 rounded-full">
+                  <BrainCircuit className="h-3 w-3" />
+                  ML Ready
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
@@ -72,7 +101,7 @@ export default function ImageAnalysis() {
           {preview && !result && !analyzing && (
             <div className="rounded-lg bg-primary/5 p-4 border border-primary/10">
               <p className="text-xs text-muted-foreground">
-                <strong>How it works:</strong> Our CNN model analyzes visual features like color saturation, turbidity patterns, surface texture, and algae indicators to assess water quality.
+                <strong>How it works:</strong> Our CNN model analyzes visual features, then an ensemble of Logistic Regression + KNN trained on 3,276 samples from the water_potability dataset predicts potability.
               </p>
             </div>
           )}
@@ -88,7 +117,7 @@ export default function ImageAnalysis() {
               <div className="absolute inset-2 rounded-full water-gradient animate-ripple" style={{ animationDelay: "0.5s" }} />
               <div className="absolute inset-4 rounded-full water-gradient opacity-80" />
             </div>
-            <p className="mt-6 text-sm text-muted-foreground font-medium">Processing Image with CNN...</p>
+            <p className="mt-6 text-sm text-muted-foreground font-medium">Processing Image with CNN + ML...</p>
           </div>
         )}
         {!analyzing && result && <AnalysisReport result={result} type="image" />}

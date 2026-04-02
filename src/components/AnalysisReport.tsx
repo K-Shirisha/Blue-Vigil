@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import type { AnalysisResult } from "@/lib/waterAnalysis";
-import { AlertTriangle, CheckCircle, XCircle, TrendingDown, TrendingUp, Minus, ShieldAlert, Droplets, Activity } from "lucide-react";
+import { AlertTriangle, CheckCircle, XCircle, TrendingDown, TrendingUp, Minus, ShieldAlert, Droplets, Activity, BrainCircuit } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
 const statusConfig = {
