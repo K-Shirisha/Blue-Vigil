@@ -18,7 +18,7 @@ export interface AnalysisResult {
   parameterScores: Record<string, { value: number; status: "safe" | "warning" | "danger"; ideal: string }>;
   diseases: { name: string; risk: "Low" | "Medium" | "High"; prevention: string }[];
   futureCondition: { prediction: string; trend: "improving" | "stable" | "declining"; details: string };
-  mlPrediction?: { probability: number; confidence: number; logisticScore: number; knnScore: number };
+  mlPrediction?: { probability: number; confidence: number; logisticScore: number; knnScore: number; randomForestScore: number };
 }
 
 const SAFE_RANGES: Record<string, [number, number]> = {
